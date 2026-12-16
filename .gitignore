@@ -1,0 +1,6 @@
+# Credenciales: no se suben al repositorio
+api/config.php
+.env
+
+# Datos de ventas generados al probar
+api/ventas-datos.php

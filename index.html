@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi Tienda</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor barra-interior">
+      <a href="./" class="logo">Mi<span>Tienda</span></a>
+      <nav>
+        <a href="#productos">Productos</a>
+        <a href="#como-funciona">Cómo funciona</a>
+        <a href="#contacto">Contacto</a>
+      </nav>
+      <a href="ventas.html" class="boton-vendedor">🏪 Soy vendedor</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="contenedor">
+      <p class="etiqueta">Pagá seguro con Mercado Pago</p>
+      <h1>Lo que buscás, <em>a un clic</em>.</h1>
+      <p class="bajada">Elegí tu producto, pagá con tarjeta, dinero en cuenta o efectivo, y listo.</p>
+      <a href="#productos" class="boton boton-claro">Ver productos</a>
+    </div>
+  </section>
+
+  <div id="aviso" class="aviso oculto"></div>
+
+  <section id="productos" class="seccion">
+    <div class="contenedor">
+      <h2>Productos</h2>
+      <div id="lista" class="grilla"><p class="cargando">Cargando productos…</p></div>
+    </div>
+  </section>
+
+  <section id="como-funciona" class="seccion seccion-gris">
+    <div class="contenedor">
+      <h2>Cómo funciona</h2>
+      <div class="pasos">
+        <div class="paso"><span>1</span><h3>Elegí</h3><p>Seleccioná el producto y la cantidad.</p></div>
+        <div class="paso"><span>2</span><h3>Pagá</h3><p>Te llevamos a Mercado Pago para pagar seguro.</p></div>
+        <div class="paso"><span>3</span><h3>Recibí</h3><p>Te confirmamos la compra al instante.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <footer id="contacto" class="pie">
+    <div class="contenedor">
+      <p>¿Dudas? Escribinos a <a href="mailto:contacto@mitienda.com">contacto@mitienda.com</a></p>
+      <p class="chico">© <span id="anio"></span> Mi Tienda · <a href="ventas.html">Panel del vendedor</a></p>
+    </div>
+  </footer>
+
+  <script src="app.js?v=6"></script>
+</body>
+</html>

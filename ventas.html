@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panel del vendedor</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <style>
+    .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .dato { border: 1px solid var(--borde); border-radius: var(--radio); padding: 18px; }
+    .dato span { color: #777; font-size: .9rem; }
+    .dato strong { display: block; font-size: 1.7rem; }
+    .venta { display: flex; align-items: center; gap: 16px; border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px 18px; margin-bottom: 12px; }
+    .venta .emoji { font-size: 2rem; background: var(--gris); border-radius: 10px; width: 56px; height: 56px; display: grid; place-items: center; flex: none; }
+    .venta .info { flex: 1; }
+    .venta .info small { color: #777; }
+    .vendido { background: #e8f7ee; color: #146c3a; border-radius: 99px; padding: 4px 12px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+    .venta .monto { font-weight: 800; white-space: nowrap; }
+    .vacio { color: #777; border: 1px dashed var(--borde); border-radius: var(--radio); padding: 30px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor barra-interior">
+      <a href="./" class="logo">Mi<span>Tienda</span> · Vendedor</a>
+      <nav><a href="./">Ir a la tienda</a></nav>
+    </div>
+  </header>
+  <main class="seccion">
+    <div class="contenedor">
+      <h2>Panel del vendedor</h2>
+      <div class="resumen">
+        <div class="dato"><span>Productos vendidos</span><strong id="cant">0</strong></div>
+        <div class="dato"><span>Total cobrado</span><strong id="total">$ 0</strong></div>
+      </div>
+      <h3 style="margin-bottom:14px">Ventas</h3>
+      <div id="lista"><p class="cargando">Cargando ventas…</p></div>
+    </div>
+  </main>
+  <script>
+    const formato = (n, m = "ARS") => new Intl.NumberFormat("es-AR", { style: "currency", currency: m || "ARS", maximumFractionDigits: 0 }).format(n);
+    const pago = new URLSearchParams(location.search).get("pago");
+
+    fetch("api/ventas.php").then((r) => r.json()).then((ventas) => {
+      const lista = document.getElementById("lista");
+      document.getElementById("cant").textContent = ventas.reduce((a, v) => a + (v.cantidad || 1), 0);
+      document.getElementById("total").textContent = formato(ventas.reduce((a, v) => a + (v.monto || 0), 0));
+      if (!ventas.length) { lista.innerHTML = '<div class="vacio">Todavía no vendiste nada.</div>'; return; }
+      lista.innerHTML = "";
+      for (const v of ventas) {
+        const fila = document.createElement("div");
+        fila.className = "venta";
+        if (String(v.id) === pago) fila.style.borderColor = "#3bb273";
+        fila.innerHTML = `
+          <div class="emoji"></div>
+          <div class="info"><strong></strong><br><small></small></div>
+          <div class="monto"></div>
+          <div class="vendido">✅ Vendido</div>`;
+        fila.querySelector(".emoji").textContent = v.emoji || "🛍️";
+        fila.querySelector("strong").textContent = `${v.producto} × ${v.cantidad}`;
+        fila.querySelector("small").textContent =
+          `Pago N° ${v.id} · ${v.fecha ? new Date(v.fecha).toLocaleString("es-AR", { hour12: false }) : ""} · ${v.medio || ""}`;
+        fila.querySelector(".monto").textContent = formato(v.monto, v.moneda);
+        lista.appendChild(fila);
+      }
+    }).catch(() => {
+      document.getElementById("lista").innerHTML = '<div class="vacio">No se pudieron cargar las ventas.</div>';
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resultado del pago</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <style>
+    .caja { margin: 0 auto 18px; max-width: 480px; text-align: left; border: 1px solid var(--borde); border-radius: 12px; padding: 16px 20px; font-size: .95rem; }
+    .caja h3 { font-size: 1rem; margin-bottom: 10px; }
+    .detalle div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+    .detalle span:first-child { color: #777; }
+    .compra { display: flex; align-items: center; gap: 14px; }
+    .compra .emoji { font-size: 2.2rem; background: var(--gris); border-radius: 10px; width: 64px; height: 64px; display: grid; place-items: center; flex: none; }
+    .compra .monto { margin-left: auto; font-weight: 800; }
+    .vendedor { background: #e8f7ee; border-color: #b9e5c9; color: #146c3a; }
+    .acciones { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .resultado .boton-secundario { background: #fff; color: var(--azul-oscuro); border: 1px solid var(--borde); }
+  </style>
+</head>
+<body>
+  <main class="resultado">
+    <div class="contenedor">
+      <div class="icono-grande" id="icono">⏳</div>
+      <h1 id="titulo">Comprobando el pago…</h1>
+      <p id="texto"></p>
+
+      <!-- Lo que ve el comprador: qué compró -->
+      <div id="compra" class="caja oculto">
+        <h3>🛒 Compraste</h3>
+        <div class="compra">
+          <div class="emoji" id="c-emoji"></div>
+          <div><strong id="c-nombre"></strong><br><small id="c-cant"></small></div>
+          <div class="monto" id="c-monto"></div>
+        </div>
+      </div>
+
+      <!-- Aviso de que el vendedor ya lo tiene registrado como vendido -->
+      <div id="vendedor" class="caja vendedor oculto">
+        <h3>🏪 Vendedor</h3>
+        <p id="v-texto" style="margin:0;color:inherit"></p>
+      </div>
+
+      <!-- Comprobante técnico (datos consultados a la API) -->
+      <div id="detalle" class="caja detalle oculto"><h3>🧾 Comprobante</h3></div>
+
+      <div class="acciones">
+        <a id="ver-producto" href="#" class="boton oculto">Ver producto</a>
+        <a href="./" class="boton boton-secundario">Volver a la tienda</a>
+      </div>
+    </div>
+  </main>
+  <script>
+    const estados = {
+      approved:   ["✅", "¡Pago aprobado!", "Mercado Pago confirmó el pago."],
+      authorized: ["✅", "Pago autorizado", "El pago fue autorizado."],
+      in_process: ["⏳", "Pago en revisión", "Mercado Pago está revisando el pago."],
+      pending:    ["⏳", "Pago pendiente", "El pago todavía no se acreditó."],
+      rejected:   ["❌", "Pago rechazado", "El pago no se pudo completar."],
+      cancelled:  ["❌", "Pago cancelado", "El pago fue cancelado."],
+    };
+    const traducir = { aprobado: "approved", pendiente: "pending", rechazado: "rejected" };
+    const p = new URLSearchParams(location.search);
+    const idPago = p.get("payment_id") || p.get("collection_id");
+    const formato = (n, m = "ARS") => new Intl.NumberFormat("es-AR", { style: "currency", currency: m || "ARS", maximumFractionDigits: 0 }).format(n);
+    const $ = (id) => document.getElementById(id);
+
+    function mostrar(estado, extra) {
+      const [icono, titulo, texto] = estados[estado] || estados.pending;
+      $("icono").textContent = icono;
+      $("titulo").textContent = titulo;
+      $("texto").textContent = texto + (extra || "");
+    }
+
+    function fila(nombre, valor) {
+      const div = document.createElement("div");
+      const a = document.createElement("span"); a.textContent = nombre;
+      const b = document.createElement("span"); b.textContent = valor ?? "-";
+      div.append(a, b);
+      return div;
+    }
+
+    async function comprobar() {
+      if (!idPago || idPago === "null") {
+        // Volvió sin número de pago (por ejemplo, si canceló antes de pagar)
+        return mostrar(traducir[p.get("estado")] || p.get("status") || "pending", " (sin número de pago para verificar)");
+      }
+      try {
+        const r = await fetch(`api/verificar-pago.php?id=${encodeURIComponent(idPago)}`);
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error);
+        mostrar(d.estado, " Estado verificado consultando la API de Mercado Pago.");
+        const aprobado = d.estado === "approved" || d.estado === "authorized";
+
+        if (aprobado) {
+          // Comprador: qué compró
+          $("c-emoji").textContent = d.producto.emoji;
+          $("c-nombre").textContent = d.producto.nombre;
+          $("c-cant").textContent = `Cantidad: ${d.producto.cantidad}`;
+          $("c-monto").textContent = formato(d.monto, d.moneda);
+          $("compra").classList.remove("oculto");
+
+          // Vendedor: quedó registrado como vendido
+          $("v-texto").textContent = d.ventaRegistrada
+            ? `✅ ${d.producto.nombre} × ${d.producto.cantidad} quedó registrado como VENDIDO en el panel del vendedor.`
+            : `✅ El vendedor recibió el pago de ${d.producto.nombre}.`;
+          $("vendedor").classList.remove("oculto");
+
+          const idProducto = p.get("producto") || d.producto.id;
+          if (idProducto) {
+            $("ver-producto").href = `producto.html?id=${encodeURIComponent(idProducto)}&pago=${encodeURIComponent(d.id)}`;
+            $("ver-producto").classList.remove("oculto");
+          }
+        }
+
+        // Comprobante
+        $("detalle").append(
+          fila("N° de pago", d.id),
+          fila("Estado (status)", d.estado),
+          fila("Detalle (status_detail)", d.detalle),
+          fila("Monto", d.monto != null ? `${d.monto} ${d.moneda}` : "-"),
+          fila("Medio de pago", d.medio),
+          fila("Referencia", d.referencia),
+          fila("Fecha", d.fecha ? new Date(d.fecha).toLocaleString("es-AR", { hour12: false }) : "-"),
+        );
+        $("detalle").classList.remove("oculto");
+      } catch (e) {
+        // Si no se pudo verificar, mostramos lo que vino en la URL de vuelta
+        mostrar(p.get("collection_status") || traducir[p.get("estado")] || "pending", ` (no se pudo verificar: ${e.message})`);
+      }
+    }
+    comprobar();
+  </script>
+</body>
+</html>

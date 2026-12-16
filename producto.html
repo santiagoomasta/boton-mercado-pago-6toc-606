@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tu producto</title>
+  <link rel="stylesheet" href="styles.css?v=6" />
+  <style>
+    .ficha { max-width: 520px; margin: 0 auto; border: 1px solid var(--borde); border-radius: var(--radio); padding: 28px; text-align: center; }
+    .ficha .icono { font-size: 4rem; background: var(--gris); border-radius: 12px; height: 160px; display: grid; place-items: center; margin-bottom: 18px; }
+    .ficha h1 { font-size: 1.8rem; margin-bottom: 6px; }
+    .ficha .desc { color: #666; margin-bottom: 14px; }
+    .ficha .precio { margin-bottom: 14px; }
+    .comprado { display: inline-block; background: #e8f7ee; color: #146c3a; border-radius: 99px; padding: 4px 14px; font-size: .9rem; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor barra-interior">
+      <a href="./" class="logo">Mi<span>Tienda</span></a>
+    </div>
+  </header>
+  <main class="seccion">
+    <div class="contenedor">
+      <div id="ficha" class="ficha"><p class="cargando">Cargando producto…</p></div>
+    </div>
+  </main>
+  <script>
+    const p = new URLSearchParams(location.search);
+    const formato = (n, m = "ARS") => new Intl.NumberFormat("es-AR", { style: "currency", currency: m, maximumFractionDigits: 0 }).format(n);
+
+    fetch("api/productos.php").then((r) => r.json()).then((productos) => {
+      const prod = productos.find((x) => x.id === p.get("id"));
+      const ficha = document.getElementById("ficha");
+      if (!prod) { ficha.innerHTML = '<p>No encontramos el producto.</p><br><a href="./" class="boton boton-mp">Volver a la tienda</a>'; return; }
+      ficha.innerHTML = `
+        <div class="icono">${prod.emoji || "🛍️"}</div>
+        <h1></h1>
+        <p class="desc"></p>
+        <div class="precio">${formato(prod.precio, prod.moneda)}</div>
+        <div id="comprado" class="comprado oculto"></div>
+        <div><a href="./" class="boton boton-mp">Volver a la tienda</a></div>`;
+      ficha.querySelector("h1").textContent = prod.nombre;
+      ficha.querySelector(".desc").textContent = prod.descripcion;
+      document.title = prod.nombre;
+      if (p.get("pago")) {
+        const c = document.getElementById("comprado");
+        c.textContent = `✅ Comprado — pago N° ${p.get("pago")}`;
+        c.classList.remove("oculto");
+      }
+    });
+  </script>
+</body>
+</html>
