@@ -8,32 +8,45 @@ if ($TOKEN === '') {
 }
 
 $pedido = json_decode(file_get_contents('php://input'), true) ?: [];
-$producto = null;
-foreach (productos() as $p) {
-    if ($p['id'] === ($pedido['id'] ?? '')) { $producto = $p; break; }
-}
-if (!$producto) responder(404, ['error' => 'Producto no encontrado']);
-$cantidad = max(1, min(10, intval($pedido['cantidad'] ?? 1)));
 
-// El precio sale de productos.json, no del navegador, así nadie lo puede cambiar.
-$base = urlBase();
-$prod = rawurlencode($producto['id']);
-$preferencia = [
-    'items' => [[
+// El carrito manda una lista: {"items":[{"id":"producto-1","cantidad":2}, ...]}
+// (si viene un solo producto suelto, {"id":..., "cantidad":...}, también funciona)
+$lista = $pedido['items'] ?? [['id' => $pedido['id'] ?? '', 'cantidad' => $pedido['cantidad'] ?? 1]];
+if (!is_array($lista) || count($lista) === 0) responder(400, ['error' => 'El carrito está vacío']);
+if (count($lista) > 20) responder(400, ['error' => 'Demasiados productos en el carrito']);
+
+// Por cada producto del carrito busco su precio en productos.json, no en el navegador,
+// así nadie lo puede cambiar.
+$items = [];
+foreach ($lista as $linea) {
+    $producto = null;
+    foreach (productos() as $p) {
+        if ($p['id'] === ($linea['id'] ?? '')) { $producto = $p; break; }
+    }
+    if (!$producto) responder(404, ['error' => 'Producto no encontrado']);
+    $items[] = [
         'id' => $producto['id'],
         'title' => $producto['nombre'],
         'description' => $producto['descripcion'],
-        'quantity' => $cantidad,
+        'quantity' => max(1, min(10, intval($linea['cantidad'] ?? 1))),
         'currency_id' => $producto['moneda'] ?? 'ARS',
         'unit_price' => (float) $producto['precio'],
-    ]],
+    ];
+}
+
+// Código de la compra: con un solo producto lleva su id; con varios, dice "carrito"
+$codigo = count($items) === 1 ? $items[0]['id'] : 'carrito';
+$base = urlBase();
+$prod = rawurlencode($codigo);
+$preferencia = [
+    'items' => $items,
     'back_urls' => [
         'success' => "$base/resultado.html?estado=aprobado&producto=$prod",
         'failure' => "$base/resultado.html?estado=rechazado&producto=$prod",
         'pending' => "$base/resultado.html?estado=pendiente&producto=$prod",
     ],
     'statement_descriptor' => 'MI TIENDA',
-    'external_reference' => 'mitienda-' . $producto['id'] . '-' . time(),
+    'external_reference' => 'mitienda-' . $codigo . '-' . time(),
 ];
 
 // Siempre pedimos que vuelva solo a la tienda después de pagar (auto_return).

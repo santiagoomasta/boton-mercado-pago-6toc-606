@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Resultado del pago</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=8" />
   <style>
     .caja { margin: 0 auto 18px; max-width: 480px; text-align: left; border: 1px solid var(--borde); border-radius: 12px; padding: 16px 20px; font-size: .95rem; }
     .caja h3 { font-size: 1rem; margin-bottom: 10px; }
@@ -12,8 +12,12 @@
     .detalle span:first-child { color: #777; }
     .compra { display: flex; align-items: center; gap: 14px; }
     .compra .emoji { font-size: 2.2rem; background: var(--gris); border-radius: 10px; width: 64px; height: 64px; display: grid; place-items: center; flex: none; }
+    .compra { padding: 6px 0; }
     .compra .monto { margin-left: auto; font-weight: 800; }
+    .compra-total { display: flex; justify-content: space-between; border-top: 1px solid var(--borde); margin-top: 8px; padding-top: 10px; font-size: 1.05rem; }
     .vendedor { background: #e8f7ee; border-color: #b9e5c9; color: #146c3a; }
+    .vendedor.pend { background: #fff4e5; border-color: #ffd59e; color: #8a5300; }
+    .vendedor.error { background: #fdecec; border-color: #f5b5b5; color: #a12121; }
     .acciones { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
     .resultado .boton-secundario { background: #fff; color: var(--azul-oscuro); border: 1px solid var(--borde); }
   </style>
@@ -27,12 +31,9 @@
 
       <!-- Lo que ve el comprador: qué compró -->
       <div id="compra" class="caja oculto">
-        <h3>🛒 Compraste</h3>
-        <div class="compra">
-          <div class="emoji" id="c-emoji"></div>
-          <div><strong id="c-nombre"></strong><br><small id="c-cant"></small></div>
-          <div class="monto" id="c-monto"></div>
-        </div>
+        <h3 id="c-titulo">🛒 Compraste</h3>
+        <div id="c-items"></div>
+        <div class="compra-total"><span>Total</span><strong id="c-monto"></strong></div>
       </div>
 
       <!-- Aviso de que el vendedor ya lo tiene registrado como vendido -->
@@ -46,10 +47,12 @@
 
       <div class="acciones">
         <a id="ver-producto" href="#" class="boton oculto">Ver producto</a>
+        <a href="historial.html" class="boton boton-secundario">🧾 Mis compras</a>
         <a href="./" class="boton boton-secundario">Volver a la tienda</a>
       </div>
     </div>
   </main>
+  <script src="estados.js?v=8"></script>
   <script>
     const estados = {
       approved:   ["✅", "¡Pago aprobado!", "Mercado Pago confirmó el pago."],
@@ -90,36 +93,49 @@
         const d = await r.json();
         if (!r.ok) throw new Error(d.error);
         mostrar(d.estado, " Estado verificado consultando la API de Mercado Pago.");
-        const aprobado = d.estado === "approved" || d.estado === "authorized";
+        const grupo = grupoEstado(d.estado); // aprobado, pendiente o rechazado
+        guardarMiCompra(d.id);                // para el historial del comprador
 
-        if (aprobado) {
-          // Comprador: qué compró
-          $("c-emoji").textContent = d.producto.emoji;
-          $("c-nombre").textContent = d.producto.nombre;
-          $("c-cant").textContent = `Cantidad: ${d.producto.cantidad}`;
-          $("c-monto").textContent = formato(d.monto, d.moneda);
-          $("compra").classList.remove("oculto");
+        // Comprador: qué compró (o qué intentó comprar)
+        $("c-titulo").textContent = { aprobado: "🛒 Compraste", pendiente: "🛒 Tu compra (pago pendiente)", rechazado: "🛒 Intentaste comprar" }[grupo];
+        $("c-items").innerHTML = "";
+        for (const it of d.items) {           // un renglón por cada producto comprado
+          const fila = document.createElement("div");
+          fila.className = "compra";
+          fila.innerHTML = '<div class="emoji"></div><div><strong></strong><br><small></small></div><div class="monto"></div>';
+          fila.querySelector(".emoji").textContent = it.emoji;
+          fila.querySelector("strong").textContent = it.nombre;
+          fila.querySelector("small").textContent = `Cantidad: ${it.cantidad} × ${formato(it.precio, d.moneda)}`;
+          fila.querySelector(".monto").textContent = formato(it.precio * it.cantidad, d.moneda);
+          $("c-items").appendChild(fila);
+        }
+        $("c-monto").textContent = formato(d.monto, d.moneda);
+        $("compra").classList.remove("oculto");
 
-          // Vendedor: quedó registrado como vendido
-          $("v-texto").textContent = d.ventaRegistrada
-            ? `✅ ${d.producto.nombre} × ${d.producto.cantidad} quedó registrado como VENDIDO en el panel del vendedor.`
-            : `✅ El vendedor recibió el pago de ${d.producto.nombre}.`;
-          $("vendedor").classList.remove("oculto");
+        // Vendedor: cómo quedó registrado en su panel
+        const nombre = d.resumen;
+        $("v-texto").textContent = {
+          aprobado: `✅ ${nombre} quedó registrado como VENDIDO en el panel del vendedor.`,
+          pendiente: `⏳ ${nombre} quedó registrado como PENDIENTE. Cuando Mercado Pago lo apruebe, pasa a vendido.`,
+          rechazado: `❌ El pago de ${nombre} fue rechazado: no se vendió. Quedó registrado como RECHAZADO.`,
+        }[grupo];
+        $("vendedor").classList.toggle("pend", grupo === "pendiente");
+        $("vendedor").classList.toggle("error", grupo === "rechazado");
+        $("vendedor").classList.remove("oculto");
 
-          const idProducto = p.get("producto") || d.producto.id;
-          if (idProducto) {
-            $("ver-producto").href = `producto.html?id=${encodeURIComponent(idProducto)}&pago=${encodeURIComponent(d.id)}`;
-            $("ver-producto").classList.remove("oculto");
-          }
+        const idProducto = p.get("producto") || d.producto.id;
+        if (grupo === "aprobado" && idProducto && idProducto !== "carrito") {
+          $("ver-producto").href = `producto.html?id=${encodeURIComponent(idProducto)}&pago=${encodeURIComponent(d.id)}`;
+          $("ver-producto").classList.remove("oculto");
         }
 
         // Comprobante
         $("detalle").append(
           fila("N° de pago", d.id),
           fila("Estado (status)", d.estado),
-          fila("Detalle (status_detail)", d.detalle),
+          fila("Detalle (status_detail)", `${d.detalle} — ${textoDetalle(d.detalle)}`),
           fila("Monto", d.monto != null ? `${d.monto} ${d.moneda}` : "-"),
-          fila("Medio de pago", d.medio),
+          fila("Medio de pago", textoMedio(d.medio, d.titular)),
           fila("Referencia", d.referencia),
           fila("Fecha", d.fecha ? new Date(d.fecha).toLocaleString("es-AR", { hour12: false }) : "-"),
         );

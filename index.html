@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Mi Tienda</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <header class="barra">
@@ -15,6 +15,8 @@
         <a href="#como-funciona">Cómo funciona</a>
         <a href="#contacto">Contacto</a>
       </nav>
+      <button id="abrir-carrito" class="boton-carrito" type="button">🛒 Carrito <span id="cant-carrito">0</span></button>
+      <a href="historial.html" class="boton-compras">🧾 Mis compras</a>
       <a href="ventas.html" class="boton-vendedor">🏪 Soy vendedor</a>
     </div>
   </header>
@@ -29,6 +31,21 @@
   </section>
 
   <div id="aviso" class="aviso oculto"></div>
+
+  <!-- Carrito: panel que se abre desde la derecha -->
+  <div id="fondo-carrito" class="fondo-carrito oculto"></div>
+  <aside id="carrito" class="carrito" aria-label="Carrito">
+    <div class="carrito-cabecera">
+      <h3>🛒 Tu carrito</h3>
+      <button id="cerrar-carrito" type="button" aria-label="Cerrar">✕</button>
+    </div>
+    <div id="carrito-lista" class="carrito-lista"></div>
+    <div class="carrito-pie">
+      <div class="carrito-total"><span>Total</span><strong id="carrito-total">$ 0</strong></div>
+      <button id="boton-pagar" class="boton boton-mp" type="button">Pagar con Mercado Pago</button>
+      <button id="vaciar-carrito" class="carrito-vaciar" type="button">Vaciar carrito</button>
+    </div>
+  </aside>
 
   <section id="productos" class="seccion">
     <div class="contenedor">
@@ -55,6 +72,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

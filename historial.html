@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mis compras</title>
+  <link rel="stylesheet" href="styles.css?v=8" />
+  <style>
+    .compra { display: flex; align-items: center; gap: 16px; border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px 18px; margin-bottom: 12px; flex-wrap: wrap; }
+    .compra .emoji { font-size: 2rem; background: var(--gris); border-radius: 10px; width: 56px; height: 56px; display: grid; place-items: center; flex: none; }
+    .compra .info { flex: 1; min-width: 200px; }
+    .compra .info small { color: #777; display: block; }
+    .compra .monto { font-weight: 800; white-space: nowrap; }
+    .compra a { font-size: .9rem; color: var(--azul); white-space: nowrap; }
+    .vacio { color: #777; border: 1px dashed var(--borde); border-radius: var(--radio); padding: 30px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header class="barra">
+    <div class="contenedor barra-interior">
+      <a href="./" class="logo">Mi<span>Tienda</span></a>
+      <nav><a href="./">Ir a la tienda</a></nav>
+    </div>
+  </header>
+  <main class="seccion">
+    <div class="contenedor">
+      <h2>🧾 Mis compras</h2>
+
+
+      <div class="filtros">
+        <button class="filtro activo" data-filtro="todos">Todas</button>
+        <button class="filtro" data-filtro="aprobado">✅ Aprobadas</button>
+        <button class="filtro" data-filtro="pendiente">⏳ Pendientes</button>
+        <button class="filtro" data-filtro="rechazado">❌ Rechazadas</button>
+      </div>
+      <div id="lista"><p class="cargando">Cargando tus compras…</p></div>
+    </div>
+  </main>
+  <script src="estados.js?v=8"></script>
+  <script>
+    const formato = (n, m = "ARS") => new Intl.NumberFormat("es-AR", { style: "currency", currency: m || "ARS", maximumFractionDigits: 0 }).format(n);
+    let compras = [];
+    let filtro = "todos";
+
+    function dibujar() {
+      const lista = document.getElementById("lista");
+      const visibles = compras.filter((c) => filtro === "todos" || grupoEstado(c.estado) === filtro);
+      if (!visibles.length) {
+        lista.innerHTML = `<div class="vacio">${compras.length ? "No hay compras con este estado." : "Todavía no hiciste compras desde este navegador."}</div>`;
+        return;
+      }
+      lista.innerHTML = "";
+      for (const c of visibles) {
+        const fila = document.createElement("div");
+        fila.className = "compra";
+        fila.innerHTML = `
+          <div class="emoji"></div>
+          <div class="info"><strong></strong><small class="l1"></small><small class="l2"></small></div>
+          <div class="monto"></div>
+          <a>Ver comprobante</a>`;
+        fila.querySelector(".emoji").textContent = c.emoji || "🛍️";
+        fila.querySelector("strong").textContent = c.resumen || `${c.producto} × ${c.cantidad}`;
+        fila.querySelector(".l1").textContent =
+          `Pago N° ${c.id} · ${c.fecha ? new Date(c.fecha).toLocaleString("es-AR", { hour12: false }) : ""}`;
+        fila.querySelector(".l2").textContent = `💳 ${textoMedio(c.medio, c.titular)} · ${textoDetalle(c.detalle)}`;
+        fila.querySelector(".monto").textContent = formato(c.monto, c.moneda);
+        fila.querySelector("a").href = `resultado.html?payment_id=${encodeURIComponent(c.id)}`;
+        fila.insertBefore(chipEstado(c.estado), fila.querySelector("a"));
+        lista.appendChild(fila);
+      }
+    }
+
+    document.querySelectorAll(".filtro").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".filtro").forEach((x) => x.classList.remove("activo"));
+      b.classList.add("activo");
+      filtro = b.dataset.filtro;
+      dibujar();
+    }));
+
+    // Las compras de este navegador se guardan al ver cada comprobante (estados.js: guardarMiCompra)
+    const ids = leerMisCompras();
+    if (!ids.length) {
+      dibujar();
+    } else {
+      fetch(`api/compras.php?ids=${encodeURIComponent(ids.join(","))}`)
+        .then((r) => r.json())
+        .then((datos) => { compras = Array.isArray(datos) ? datos : []; dibujar(); })
+        .catch(() => { document.getElementById("lista").innerHTML = '<div class="vacio">No se pudieron cargar tus compras.</div>'; });
+    }
+  </script>
+</body>
+</html>

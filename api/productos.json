@@ -3,7 +3,7 @@
     "id": "producto-1",
     "nombre": "Producto Estrella",
     "descripcion": "Nuestro producto más vendido. Cambiá este texto por el tuyo.",
-    "precio": 15000,
+    "precio": 5000,
     "moneda": "ARS",
     "emoji": "⭐"
   },
@@ -11,7 +11,7 @@
     "id": "producto-2",
     "nombre": "Pack Premium",
     "descripcion": "Todo lo del producto estrella y más. Editá esto en productos.json.",
-    "precio": 25000,
+    "precio": 8000,
     "moneda": "ARS",
     "emoji": "💎"
   },
@@ -19,7 +19,7 @@
     "id": "producto-3",
     "nombre": "Opción Básica",
     "descripcion": "La forma más barata de empezar.",
-    "precio": 8000,
+    "precio": 3000,
     "moneda": "ARS",
     "emoji": "🚀"
   }

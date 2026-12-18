@@ -2,14 +2,17 @@
 
 Tienda de prueba en PHP (XAMPP) que hace el flujo completo de Checkout Pro:
 
-1. **Inicio de la operación**: el usuario elige un producto y toca "Pagar con Mercado Pago" (`index.html` + `app.js`).
-2. **Creación de la preferencia**: `api/crear-pago.php` hace `POST https://api.mercadopago.com/checkout/preferences` con los ítems (título, cantidad, precio, moneda), las `back_urls` y una `external_reference`.
+1. **Inicio de la operación**: el usuario agrega productos al carrito y toca "Pagar con Mercado Pago" (`index.html` + `app.js`).
+2. **Creación de la preferencia**: `api/crear-pago.php` hace `POST https://api.mercadopago.com/checkout/preferences` con todos los ítems del carrito (título, cantidad, precio, moneda; el precio sale de `productos.json`), las `back_urls` y una `external_reference`.
 3. **Generación del enlace**: Mercado Pago devuelve la preferencia con su `init_point`.
 4. **Redirección**: el navegador va al `init_point` (entorno de Checkout Pro).
 5. **Operación de prueba**: se paga con un usuario comprador de prueba y una tarjeta de prueba.
 6. **Comprobación del resultado**: la tienda busca el pago con `api/buscar-pago.php` (`GET /v1/payments/search` por `external_reference`) y `api/verificar-pago.php` consulta `GET https://api.mercadopago.com/v1/payments/{id}` para confirmar el `status` real del pago. `resultado.html` muestra qué se compró y el comprobante.
 
-Extra: `ventas.html` es el panel del vendedor, con las ventas aprobadas (botón "Soy vendedor").
+Extras:
+- `ventas.html`: panel del vendedor (botón "Soy vendedor") con todos los pagos: aprobados, pendientes y rechazados, con el motivo (`status_detail`). Trae los pagos recientes con `GET /v1/payments/search` y vuelve a consultar los pendientes.
+- `historial.html`: historial de compras del comprador (botón "Mis compras"), con los mismos estados.
+- `estados.js`: textos y colores de cada estado y motivo de pago.
 
 ## Credenciales
 - Copiar `api/config.example.php` como `api/config.php` y pegar el **Access Token** del usuario **vendedor** de prueba.

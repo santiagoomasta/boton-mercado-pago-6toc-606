@@ -4,18 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Panel del vendedor</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=8" />
   <style>
-    .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 28px; }
-    .dato { border: 1px solid var(--borde); border-radius: var(--radio); padding: 18px; }
+    .resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 28px; }
+    .dato { border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px 18px; }
     .dato span { color: #777; font-size: .9rem; }
-    .dato strong { display: block; font-size: 1.7rem; }
-    .venta { display: flex; align-items: center; gap: 16px; border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px 18px; margin-bottom: 12px; }
+    .dato strong { display: block; font-size: 1.6rem; }
+    .venta { display: flex; align-items: center; gap: 16px; border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px 18px; margin-bottom: 12px; flex-wrap: wrap; }
     .venta .emoji { font-size: 2rem; background: var(--gris); border-radius: 10px; width: 56px; height: 56px; display: grid; place-items: center; flex: none; }
-    .venta .info { flex: 1; }
-    .venta .info small { color: #777; }
-    .vendido { background: #e8f7ee; color: #146c3a; border-radius: 99px; padding: 4px 12px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+    .venta .info { flex: 1; min-width: 200px; }
+    .venta .info small { color: #777; display: block; }
     .venta .monto { font-weight: 800; white-space: nowrap; }
+    .venta.no-cobrada .monto { color: #999; text-decoration: line-through; }
     .vacio { color: #777; border: 1px dashed var(--borde); border-radius: var(--radio); padding: 30px; text-align: center; }
   </style>
 </head>
@@ -30,41 +30,74 @@
     <div class="contenedor">
       <h2>Panel del vendedor</h2>
       <div class="resumen">
-        <div class="dato"><span>Productos vendidos</span><strong id="cant">0</strong></div>
+        <div class="dato"><span>✅ Vendidos</span><strong id="n-aprobado">0</strong></div>
         <div class="dato"><span>Total cobrado</span><strong id="total">$ 0</strong></div>
+        <div class="dato"><span>⏳ Pendientes</span><strong id="n-pendiente">0</strong></div>
+        <div class="dato"><span>❌ Rechazados</span><strong id="n-rechazado">0</strong></div>
       </div>
-      <h3 style="margin-bottom:14px">Ventas</h3>
-      <div id="lista"><p class="cargando">Cargando ventas…</p></div>
+
+
+      <h3 style="margin-bottom:14px">Pagos recibidos</h3>
+      <div class="filtros">
+        <button class="filtro activo" data-filtro="todos">Todos</button>
+        <button class="filtro" data-filtro="aprobado">✅ Aprobados</button>
+        <button class="filtro" data-filtro="pendiente">⏳ Pendientes</button>
+        <button class="filtro" data-filtro="rechazado">❌ Rechazados</button>
+      </div>
+      <div id="lista"><p class="cargando">Cargando pagos…</p></div>
     </div>
   </main>
+  <script src="estados.js?v=8"></script>
   <script>
     const formato = (n, m = "ARS") => new Intl.NumberFormat("es-AR", { style: "currency", currency: m || "ARS", maximumFractionDigits: 0 }).format(n);
-    const pago = new URLSearchParams(location.search).get("pago");
+    let ventas = [];
+    let filtro = "todos";
 
-    fetch("api/ventas.php").then((r) => r.json()).then((ventas) => {
+    function dibujar() {
       const lista = document.getElementById("lista");
-      document.getElementById("cant").textContent = ventas.reduce((a, v) => a + (v.cantidad || 1), 0);
-      document.getElementById("total").textContent = formato(ventas.reduce((a, v) => a + (v.monto || 0), 0));
-      if (!ventas.length) { lista.innerHTML = '<div class="vacio">Todavía no vendiste nada.</div>'; return; }
+      const visibles = ventas.filter((v) => filtro === "todos" || grupoEstado(v.estado) === filtro);
+      if (!visibles.length) {
+        lista.innerHTML = `<div class="vacio">${ventas.length ? "No hay pagos con este estado." : "Todavía no recibiste pagos."}</div>`;
+        return;
+      }
       lista.innerHTML = "";
-      for (const v of ventas) {
+      for (const v of visibles) {
+        const grupo = grupoEstado(v.estado);
         const fila = document.createElement("div");
-        fila.className = "venta";
-        if (String(v.id) === pago) fila.style.borderColor = "#3bb273";
+        fila.className = "venta" + (grupo === "aprobado" ? "" : " no-cobrada");
         fila.innerHTML = `
           <div class="emoji"></div>
-          <div class="info"><strong></strong><br><small></small></div>
-          <div class="monto"></div>
-          <div class="vendido">✅ Vendido</div>`;
+          <div class="info"><strong></strong><small class="l1"></small><small class="l2"></small></div>
+          <div class="monto"></div>`;
         fila.querySelector(".emoji").textContent = v.emoji || "🛍️";
-        fila.querySelector("strong").textContent = `${v.producto} × ${v.cantidad}`;
-        fila.querySelector("small").textContent =
-          `Pago N° ${v.id} · ${v.fecha ? new Date(v.fecha).toLocaleString("es-AR", { hour12: false }) : ""} · ${v.medio || ""}`;
+        fila.querySelector("strong").textContent = v.resumen || `${v.producto} × ${v.cantidad}`;
+        fila.querySelector(".l1").textContent =
+          `Pago N° ${v.id} · ${v.fecha ? new Date(v.fecha).toLocaleString("es-AR", { hour12: false }) : ""}`;
+        fila.querySelector(".l2").textContent = `💳 ${textoMedio(v.medio, v.titular)} · ${textoDetalle(v.detalle)}`;
         fila.querySelector(".monto").textContent = formato(v.monto, v.moneda);
+        fila.appendChild(chipEstado(v.estado));
         lista.appendChild(fila);
       }
+    }
+
+    document.querySelectorAll(".filtro").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".filtro").forEach((x) => x.classList.remove("activo"));
+      b.classList.add("activo");
+      filtro = b.dataset.filtro;
+      dibujar();
+    }));
+
+    fetch("api/ventas.php").then((r) => r.json()).then((datos) => {
+      ventas = Array.isArray(datos) ? datos : [];
+      const de = (g) => ventas.filter((v) => grupoEstado(v.estado) === g);
+      // Solo los aprobados cuentan como vendidos y como plata cobrada
+      document.getElementById("n-aprobado").textContent = de("aprobado").reduce((a, v) => a + (v.cantidad || 1), 0);
+      document.getElementById("total").textContent = formato(de("aprobado").reduce((a, v) => a + (v.monto || 0), 0));
+      document.getElementById("n-pendiente").textContent = de("pendiente").length;
+      document.getElementById("n-rechazado").textContent = de("rechazado").length;
+      dibujar();
     }).catch(() => {
-      document.getElementById("lista").innerHTML = '<div class="vacio">No se pudieron cargar las ventas.</div>';
+      document.getElementById("lista").innerHTML = '<div class="vacio">No se pudieron cargar los pagos.</div>';
     });
   </script>
 </body>
